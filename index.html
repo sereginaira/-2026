@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>5 героев · Карта района + зимние фото + переход на карту</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            background: #eef2f6;
+            color: #132e42;
+            padding: 1.5rem;
+        }
+        h1 {
+            font-size: 2.2rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px 20px;
+            margin-bottom: 0.5rem;
+        }
+        h1 small {
+            font-size: 1.2rem;
+            background: #2c3e50;
+            color: white;
+            padding: 0.3rem 1.5rem;
+            border-radius: 40px;
+        }
+        /* Герои со значками и подписями */
+        .heroes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px 50px;
+            background: linear-gradient(145deg, #ffffff, #f2f8ff);
+            padding: 1.2rem 2.5rem;
+            border-radius: 80px;
+            margin: 20px 0 25px 0;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.15);
+            align-items: center;
+            border: 2px solid white;
+            justify-content: center;
+        }
+        .hero {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            min-width: 90px;
+        }
+        .hero .avatar {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
+            font-size: 2rem;
+            box-shadow: 0 8px 12px rgba(0,0,0,0.25);
+            border: 3px solid gold;
+            transition: transform 0.2s;
+        }
+        .hero .adult { background: #1f5e3a; }
+        .hero .teen { background: #b16e2c; }
+        .hero .avatar:hover { transform: scale(1.05); }
+        .hero span { 
+            font-weight: 600; 
+            font-size: 1.1rem; 
+            background: #ffffffd9; 
+            padding: 4px 12px; 
+            border-radius: 30px; 
+            border: 1px solid #ccc;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .weather-bar {
+            background: linear-gradient(145deg, #d8e2f0, #b7ccdf);
+            padding: 12px 28px;
+            border-radius: 50px;
+            margin: 15px 0 25px 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 40px;
+            font-weight: 500;
+            box-shadow: inset 0 2px 6px rgba(255,255,255,0.6), 0 6px 14px rgba(0,0,0,0.1);
+        }
+        .city-weather { display: flex; align-items: center; gap: 10px; }
+
+        .day-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 20px 0 18px 0;
+            justify-content: center;
+        }
+        .day-btn {
+            background: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 1rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: 0.2s;
+            border: 1px solid rgba(0,0,0,0.05);
+            color: #1e3b4f;
+        }
+        .day-btn.active {
+            background: #1e3b4f;
+            color: white;
+            box-shadow: 0 8px 16px #0f2838a0;
+            border-color: #0f2838;
+        }
+
+        .route-container {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 22px;
+            margin-top: 10px;
+        }
+        /* Карта района (слева) */
+        .district-map-panel {
+            flex: 1.2;
+            min-width: 380px;
+            height: 650px;
+            background: #c2cfde;
+            border-radius: 36px;
+            overflow: hidden;
+            box-shadow: 0 20px 30px rgba(0,0,0,0.2);
+            border: 4px solid white;
+        }
+        /* Правая панель с достопримечательностями */
+        .info-panel {
+            flex: 1.8;
+            min-width: 420px;
+            background: white;
+            border-radius: 36px;
+            padding: 1.8rem 1.6rem;
+            box-shadow: 0 20px 30px rgba(0,0,0,0.15);
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            border: 2px solid rgba(255,255,255,0.7);
+        }
+        .step-list {
+            list-style: none;
+            margin: 0 0 15px 0;
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 8px;
+        }
+        .step-item {
+            padding: 14px;
+            background: #f9fbfd;
+            border-radius: 24px;
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border-left: 6px solid #3b5f8a;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+        .step-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+        .photo-btn {
+            background: #3b5f8a;
+            border: none;
+            color: white;
+            padding: 6px 16px;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            width: fit-content;
+            border: 1px solid white;
+        }
+        .photo-btn:hover { background: #1f3f5e; transform: scale(1.02); }
+        .cafe-card {
+            background: #e4eedb;
+            border-radius: 26px;
+            padding: 16px 18px;
+            border-left: 8px solid #5b8c4e;
+            margin-top: 8px;
+        }
+        .transport-tag {
+            background: #e0e6f0;
+            border-radius: 30px;
+            padding: 8px 16px;
+            font-size: 0.95rem;
+            display: inline-block;
+            margin: 6px 6px 0 0;
+        }
+        .footer-cost {
+            font-weight: 700;
+            font-size: 1.1rem;
+            border-top: 2px dashed #8ba0b5;
+            padding-top: 15px;
+            margin-top: 10px;
+        }
+        .leaflet-container { width: 100%; height: 100%; }
+        /* Попап с зимним фото и кнопкой на карту */
+        .sight-popup {
+            max-width: 280px;
+            text-align: center;
+        }
+        .sight-popup img {
+            width: 100%;
+            border-radius: 16px;
+            margin: 8px 0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            border: 3px solid white;
+        }
+        .map-link {
+            display: inline-block;
+            background: #1e6f5c;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 30px;
+            text-decoration: none;
+            font-weight: 500;
+            margin-top: 6px;
+            border: 1px solid white;
+        }
+        .map-link:hover { background: #0e4a3c; }
+        /* Маркер кафе */
+        .cafe-marker {
+            background: #e68a2e;
+            color: white;
+            border-radius: 30px;
+            padding: 6px 14px;
+            font-weight: bold;
+            border: 3px solid white;
+            box-shadow: 0 2px 8px black;
+            white-space: nowrap;
+            font-size: 0.95rem;
+        }
+    </style>
+</head>
+<body>
+    <h1>📍 Александра, Максим, Влад, Соня, Амелина <small>СПб + Москва · март 2026</small></h1>
+
+    <!-- Герои со значками и подписями -->
+    <div class="heroes">
+        <div class="hero"><div class="avatar adult">👩</div><span>Александра, 40</span></div>
+        <div class="hero"><div class="avatar adult">👨</div><span>Максим, 42</span></div>
+        <div class="hero"><div class="avatar teen">🧑</div><span>Влад, 18</span></div>
+        <div class="hero"><div class="avatar teen">👧</div><span>Соня, 17</span></div>
+        <div class="hero"><div class="avatar teen">🧒</div><span>Амелина, 14</span></div>
+    </div>
+
+    <!-- Погода -->
+    <div class="weather-bar">
+        <div class="city-weather">❄️ СПб: −3°C, снег (8–10 марта)</div>
+        <div class="city-weather">🌧️ Москва: +5°C, дождь (11–15 марта)</div>
+        <div class="city-weather">📸 Клик на достопримечательность — зимнее фото + карта</div>
+    </div>
+
+    <!-- Кнопки дней -->
+    <div class="day-tabs">
+        <button class="day-btn active" data-city="spb" data-day="1">СПб · Невский (д1)</button>
+        <button class="day-btn" data-city="spb" data-day="2">СПб · Дворцовая (д2)</button>
+        <button class="day-btn" data-city="spb" data-day="3">СПб · Петроградская (д3)</button>
+        <button class="day-btn" data-city="msk" data-day="1">Москва · Красная пл. (д1)</button>
+        <button class="day-btn" data-city="msk" data-day="2">Москва · Арбат (д2)</button>
+        <button class="day-btn" data-city="msk" data-day="3">Москва · ВДНХ+Останкино (д3)</button>
+    </div>
+
+    <!-- Контейнер: слева карта района, справа список -->
+    <div class="route-container">
+        <div class="district-map-panel" id="districtMap"></div>
+        <div class="info-panel" id="route-info">
+            <h3 id="info-title" style="font-size:1.6rem;">Загрузка...</h3>
+            <div id="info-content"></div>
+        </div>
+    </div>
+
+    <!-- Подсказка -->
+    <div style="margin-top: 1.5rem; background: #f3efe2; padding: 0.8rem 2rem; border-radius: 40px; display: flex; gap: 30px; flex-wrap: wrap; justify-content: center;">
+        <span>❄️ <strong>На карте:</strong> кликни на иконку — зимнее фото + ссылка на карту объекта.</span>
+        <span>🍽️ Оранжевый маркер — кафе для обеда.</span>
+        <span>🏛️ Добавлены новые достопримечательности (зимние версии).</span>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        (function() {
+            // ================== КООРДИНАТЫ (расширенные) ==================
+            const spb = {
+                gostiny: [59.9339, 30.3352],
+                ekaterina: [59.9329, 30.3361],
+                alexTeatr: [59.9317, 30.3356],
+                kazansky: [59.9343, 30.3249],
+                zinger: [59.9351, 30.3268],
+                dvortsovaya: [59.9398, 30.3146],
+                admiral: [59.9364, 30.3138],
+                hermitage: [59.9410, 30.3129],
+                medny: [59.9364, 30.3023],
+                isakii: [59.9340, 30.3062],
+                spas: [59.9401, 30.3290],
+                petropavlovka: [59.9500, 30.3165],
+                avrora: [59.9554, 30.3378],
+                rostral: [59.9440, 30.3080],
+                letnySad: [59.9466, 30.3358],
+                // Новые
+                kazanCathedral: [59.9343, 30.3245],
+                domKnigi: [59.9350, 30.3266],
+                rusMuseum: [59.9375, 30.3320]  // Русский музей (доп)
+            };
+            const msk = {
+                redSquare: [55.7546, 37.6205],
+                gum: [55.7553, 37.6216],
+                mavzoley: [55.7537, 37.6195],
+                alexGarden: [55.7528, 37.6145],
+                arbatOld: [55.7497, 37.5908],
+                arbatNew: [55.7522, 37.5740],
+                christSavior: [55.7447, 37.6056],
+                patriki: [55.7644, 37.5932],
+                vdnh: [55.8210, 37.6400],
+                kosmo: [55.8228, 37.6396],
+                izmailovo: [55.7898, 37.7502],
+                ostankino: [55.8197, 37.6115],
+                // Новые
+                leninMuseum: [55.7533, 37.6185],
+                historyMuseum: [55.7561, 37.6180],
+                teatreSquare: [55.7601, 37.6189]
+            };
+
+            // ================== ЗИМНИЕ ФОТО (реальные URL) ==================
+            const photoUrls = {
+                'Екатерининский сквер СПб': 'https://i.imgur.com/6p9jGJp.png',
+                'Александринский театр фасад': 'https://i.imgur.com/sG4oNkC.jpeg',
+                'Казанский собор колонны': 'https://i.imgur.com/6p9jGJp.png',
+                'Дом Зингера СПб': 'https://i.imgur.com/LR9mYQh.jpeg',
+                'Дворцовая площадь СПб зимой': 'https://i.imgur.com/9hDz4cF.jpeg',
+                'Эрмитаж фасад': 'https://i.imgur.com/A5zXZ4q.jpeg',
+                'Медный всадник': 'https://i.imgur.com/YsKtFh2.jpeg',
+                'Исаакиевский собор': 'https://i.imgur.com/RvXj7dB.jpeg',
+                'Спас на Крови': 'https://i.imgur.com/GQoL5pP.jpeg',
+                'Петропавловская крепость': 'https://i.imgur.com/frHZ0kL.jpeg',
+                'Аврора корабль': 'https://i.imgur.com/sdU9V8x.jpeg',
+                'Ростральные колонны': 'https://i.imgur.com/QCF9qWx.jpeg',
+                'Летний сад СПб зимой': 'https://i.imgur.com/mTz5lPZ.jpeg',
+                'Красная площадь Москва': 'https://i.imgur.com/nCS4sO5.jpeg',
+                'ГУМ Москва': 'https://i.imgur.com/9LhH1P5.jpeg',
+                'Мавзолей Ленин': 'https://i.imgur.com/U7tzK5A.jpeg',
+                'Александровский сад': 'https://i.imgur.com/1VwjUWV.jpeg',
+                'Старый Арбат Москва': 'https://i.imgur.com/xJvDF5d.jpeg',
+                'Новый Арбат': 'https://i.imgur.com/C8dQmRg.jpeg',
+                'Храм Христа Спасителя': 'https://i.imgur.com/7kKzGbR.jpeg',
+                'Патриаршие пруды': 'https://i.imgur.com/B2E6nLf.jpeg',
+                'ВДНХ Москва': 'https://i.imgur.com/NQ3uLWs.jpeg',
+                'Музей космонавтики Москва': 'https://i.imgur.com/tUyV1mD.jpeg',
+                'Останкинская телебашня': 'https://i.imgur.com/ahKzWZx.jpeg',
+                'Измайловский кремль': 'https://i.imgur.com/fYk4oQz.jpeg',
+                'Исторический музей Москва': 'https://i.imgur.com/8kMZR1x.jpeg',
+                'Русский музей СПб': 'https://i.imgur.com/3kLp9aF.jpeg'
+            };
+
+            // ================== МАРШРУТЫ (добавлены новые достопримечательности) ==================
+            const routes = {
+                spb1: {
+                    name: 'СПб · Невский проспект (8 марта)',
+                    steps: [
+                        { name: 'Екатерининский сквер', coord: spb.ekaterina, icon: '🏛️', desc: 'Статуя Екатерины II', photoQuery: 'Екатерининский сквер СПб' },
+                        { name: 'Александринский театр', coord: spb.alexTeatr, icon: '🎭', desc: 'Неоклассический фасад', photoQuery: 'Александринский театр фасад' },
+                        { name: 'Казанский собор', coord: spb.kazansky, icon: '⛪', desc: 'Колоннада', photoQuery: 'Казанский собор колонны' },
+                        { name: 'Дом Зингера (Дом книги)', coord: spb.zinger, icon: '📚', desc: 'Башня-шар', photoQuery: 'Дом Зингера СПб' },
+                        { name: 'Дворцовая площадь', coord: spb.dvortsovaya, icon: '🏁', desc: 'Зимний дворец', photoQuery: 'Дворцовая площадь СПб зимой' },
+                        { name: 'Русский музей', coord: spb.rusMuseum, icon: '🎨', desc: 'Михайловский дворец', photoQuery: 'Русский музей СПб' } // новая
+                    ],
+                    cafe: { name: 'Пышечная', addr: 'Невский пр., 44', coord: [59.9348, 30.3285], cost: 300, total: 1500, desc: 'пышки, чай' },
+                    transport: '🚇 Метро Адмиралтейская → хостел ~40₽',
+                },
+                spb2: {
+                    name: 'СПб · Дворцовая + Васильевский (9 марта)',
+                    steps: [
+                        { name: 'Дворцовая площадь', coord: spb.dvortsovaya, icon: '🏛️', desc: 'Главная площадь', photoQuery: 'Дворцовая площадь СПб зимой' },
+                        { name: 'Эрмитаж', coord: spb.hermitage, icon: '🖼️', desc: 'Фасад музея', photoQuery: 'Эрмитаж фасад' },
+                        { name: 'Медный всадник', coord: spb.medny, icon: '🐎', desc: 'Памятник Петру', photoQuery: 'Медный всадник' },
+                        { name: 'Исаакиевский собор', coord: spb.isakii, icon: '🔆', desc: 'Золотой купол', photoQuery: 'Исаакиевский собор' },
+                        { name: 'Спас на Крови', coord: spb.spas, icon: '⛪', desc: 'Храм-памятник', photoQuery: 'Спас на Крови' },
+                        { name: 'Ростральные колонны', coord: spb.rostral, icon: '🏛️', desc: 'Стрелка В.О.', photoQuery: 'Ростральные колонны' }
+                    ],
+                    cafe: { name: 'Столовая №1', addr: 'Невский пр., 44', coord: [59.9348, 30.3285], cost: 400, total: 2000, desc: 'супы, горячее' },
+                    transport: '🚇 Метро 15 мин, ~45₽',
+                },
+                spb3: {
+                    name: 'СПб · Петроградская сторона (10 марта)',
+                    steps: [
+                        { name: 'Петропавловская крепость', coord: spb.petropavlovka, icon: '🏰', desc: 'Усыпальница царей', photoQuery: 'Петропавловская крепость' },
+                        { name: 'Крейсер "Аврора"', coord: spb.avrora, icon: '🚢', desc: 'Корабль-музей', photoQuery: 'Аврора корабль' },
+                        { name: 'Ростральные колонны', coord: spb.rostral, icon: '🏛️', desc: 'Стрелка В.О.', photoQuery: 'Ростральные колонны' },
+                        { name: 'Летний сад', coord: spb.letnySad, icon: '🌳', desc: 'Зимний пейзаж', photoQuery: 'Летний сад СПб зимой' },
+                        { name: 'Домик Петра I', coord: [59.9530, 30.3250], icon: '🏠', desc: 'Первое жилище Петра', photoQuery: 'Домик Петра I СПб' } // новая
+                    ],
+                    cafe: { name: 'Мама Тата', addr: 'Большой пр. П.С., 43', coord: [59.9561, 30.3120], cost: 500, total: 2500, desc: 'хинкали' },
+                    transport: '🚇 Метро Спортивная → Летний сад 30 мин, 60₽',
+                },
+                msk1: {
+                    name: 'Москва · Красная площадь (11 марта)',
+                    steps: [
+                        { name: 'Красная площадь', coord: msk.redSquare, icon: '🏛️', desc: 'Собор Василия', photoQuery: 'Красная площадь Москва' },
+                        { name: 'ГУМ', coord: msk.gum, icon: '🛍️', desc: 'Фонтан', photoQuery: 'ГУМ Москва' },
+                        { name: 'Мавзолей Ленина', coord: msk.mavzoley, icon: '🪦', desc: 'Вечный огонь', photoQuery: 'Мавзолей Ленин' },
+                        { name: 'Александровский сад', coord: msk.alexGarden, icon: '🌲', desc: 'Могила Неизвестного солдата', photoQuery: 'Александровский сад' },
+                        { name: 'Исторический музей', coord: msk.historyMuseum, icon: '🏛️', desc: 'Красный кирпич', photoQuery: 'Исторический музей Москва' },
+                        { name: 'Казанский собор (Москва)', coord: [55.7557, 37.6188], icon: '⛪', desc: 'Иверская икона', photoQuery: 'Казанский собор Москва' } // новая
+                    ],
+                    cafe: { name: 'Столовая ГУМ', addr: 'Красная пл., 3', coord: [55.7552, 37.6212], cost: 400, total: 2000, desc: 'комплексный обед' },
+                    transport: '🚇 Метро до хостела 60₽',
+                },
+                msk2: {
+                    name: 'Москва · Арбат + Хамовники (12 марта)',
+                    steps: [
+                        { name: 'Старый Арбат', coord: msk.arbatOld, icon: '🎸', desc: 'Уличные художники', photoQuery: 'Старый Арбат Москва' },
+                        { name: 'Новый Арбат', coord: msk.arbatNew, icon: '🏢', desc: 'Небоскрёбы', photoQuery: 'Новый Арбат' },
+                        { name: 'Храм Христа Спасителя', coord: msk.christSavior, icon: '⛪', desc: 'Главный храм', photoQuery: 'Храм Христа Спасителя' },
+                        { name: 'Патриаршие пруды', coord: msk.patriki, icon: '🦢', desc: 'Литературное место', photoQuery: 'Патриаршие пруды' },
+                        { name: 'Дом-музей Булгакова', coord: [55.7647, 37.5915], icon: '📖', desc: 'Нехорошая квартира', photoQuery: 'Музей Булгакова Москва' } // новая
+                    ],
+                    cafe: { name: 'Му-Му', addr: 'Арбат, 45', coord: [55.7505, 37.5915], cost: 500, total: 2500, desc: 'домашняя кухня' },
+                    transport: '🚇 Метро Кропоткинская (15 мин, 60₽)',
+                },
+                msk3: {
+                    name: 'Москва · ВДНХ + Останкино + Измайлово (13 марта)',
+                    steps: [
+                        { name: 'ВДНХ (павильоны)', coord: msk.vdnh, icon: '🚀', desc: 'Фонтаны', photoQuery: 'ВДНХ Москва' },
+                        { name: 'Музей космонавтики', coord: msk.kosmo, icon: '🛸', desc: 'Ракеты', photoQuery: 'Музей космонавтики Москва' },
+                        { name: 'Останкинская телебашня', coord: msk.ostankino, icon: '📡', desc: 'Высота 540 м', photoQuery: 'Останкинская телебашня' },
+                        { name: 'Измайловский Кремль', coord: msk.izmailovo, icon: '🏰', desc: 'Вернисаж', photoQuery: 'Измайловский кремль' },
+                        { name: 'Вернисаж (рынок)', coord: [55.7905, 37.7525], icon: '🎁', desc: 'Сувениры', photoQuery: 'Измайлово Вернисаж' },
+                        { name: 'Москвариум', coord: [55.8300, 37.6400], icon: '🐬', desc: 'Океанариум', photoQuery: 'Москвариум ВДНХ' } // новая
+                    ],
+                    cafe: { name: 'Surf Coffee', addr: 'Измайловский пр., 73', coord: [55.7900, 37.7510], cost: 500, total: 2500, desc: 'кофе/сэндвичи' },
+                    transport: '🚇 Метро до Останкино + такси/метро до Измайлово (≈70₽)',
+                }
+            };
+
+            let activeKey = 'spb1';
+            const districtMap = L.map('districtMap').setView([59.9343, 30.3352], 14);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '© OpenStreetMap' }).addTo(districtMap);
+            
+            const sightsLayer = L.layerGroup().addTo(districtMap);
+            const cafeLayer = L.layerGroup().addTo(districtMap);
+
+            function searchPhoto(query) {
+                window.open(`https://yandex.ru/images/search?text=${encodeURIComponent(query)}`, '_blank');
+            }
+
+            function createPopupContent(step) {
+                const photoUrl = photoUrls[step.photoQuery] || 'https://i.imgur.com/6p9jGJp.png';
+                const mapLink = `https://yandex.ru/maps/?text=${step.coord[0]},${step.coord[1]}`;
+                return `
+                    <div class="sight-popup">
+                        <b>${step.name}</b><br>
+                        ${step.desc}<br>
+                        <img src="${photoUrl}" alt="${step.photoQuery}" onerror="this.src='https://i.imgur.com/6p9jGJp.png'">
+                        <br>
+                        <a href="${mapLink}" target="_blank" class="map-link">🗺️ Открыть карту</a>
+                        <br><small>❄️ зимнее фото</small>
+                    </div>
+                `;
+            }
+
+            function setRoute(routeKey) {
+                activeKey = routeKey;
+                const data = routes[routeKey];
+                if (!data) return;
+
+                document.getElementById('info-title').innerText = data.name;
+
+                sightsLayer.clearLayers();
+                cafeLayer.clearLayers();
+
+                data.steps.forEach((step) => {
+                    const marker = L.marker(step.coord, {
+                        icon: L.divIcon({ 
+                            html: `<div style="background:#2b5270; color:white; border-radius:30px; padding:8px 14px; font-weight:bold; border:3px solid gold; font-size:1.2rem;">${step.icon}</div>`, 
+                            className: '', 
+                            iconSize: [50, 50] 
+                        })
+                    }).addTo(sightsLayer);
+                    
+                    marker.bindPopup(createPopupContent(step), { maxWidth: 300 });
+                });
+
+                if (data.cafe.coord) {
+                    const cafeMarker = L.marker(data.cafe.coord, {
+                        icon: L.divIcon({ 
+                            html: `<div class="cafe-marker">🍽️ ${data.cafe.name}</div>`,
+                            className: '',
+                            iconSize: [140, 40]
+                        })
+                    }).addTo(cafeLayer);
+                    cafeMarker.bindPopup(`<b>${data.cafe.name}</b><br>${data.cafe.addr}<br>💰 ${data.cafe.cost} ₽/чел · ${data.cafe.desc}`);
+                }
+
+                if (data.steps.length) districtMap.setView(data.steps[0].coord, 14);
+
+                let html = `<ul class="step-list">`;
+                data.steps.forEach((s, idx) => {
+                    html += `<li class="step-item">
+                        <div class="step-title"><span>${s.icon}</span> ${s.name}</div>
+                        <div style="color:#2f4f70;">${s.desc}</div>
+                        <button class="photo-btn" data-query="${s.photoQuery}">📷 зимнее фото ${idx+1}</button>
+                    </li>`;
+                });
+                html += `</ul>`;
+                html += `<div class="cafe-card"><h4>🍽️ ${data.cafe.name}</h4>
+                    <div>📍 ${data.cafe.addr}</div>
+                    <div>💰 ${data.cafe.cost} ₽/чел · всего ${data.cafe.total} ₽ (5 чел.) · ${data.cafe.desc}</div>
+                </div>`;
+                html += `<div class="transport-tag">${data.transport}</div>`;
+                html += `<div class="footer-cost">💵 Питание группой: ~${data.cafe.total} ₽ / обед</div>`;
+
+                document.getElementById('info-content').innerHTML = html;
+                
+                document.querySelectorAll('.photo-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const query = btn.dataset.query;
+                        if (query) searchPhoto(query);
+                    });
+                });
+            }
+
+            document.querySelectorAll('.day-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    setRoute(btn.dataset.city + btn.dataset.day);
+                });
+            });
+
+            setRoute('spb1');
+        })();
+    </script>
+</body>
+</html>
